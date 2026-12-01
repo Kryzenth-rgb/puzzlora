@@ -30,6 +30,12 @@ jobs:
       - name: Récupérer les dépendances
         run: flutter pub get
 
+      - name: Analyser le code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Lancer les tests
+        run: flutter test
+
       - name: Compiler l'APK de test
         run: flutter build apk --debug
 
