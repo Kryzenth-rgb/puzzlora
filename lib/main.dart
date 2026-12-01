@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'app/theme/app_dimensions.dart';
+import 'app/theme/app_theme.dart';
+
 void main() => runApp(const PuzzloraApp());
 
 class PuzzloraApp extends StatelessWidget {
@@ -10,14 +13,7 @@ class PuzzloraApp extends StatelessWidget {
     return MaterialApp(
       title: 'Puzzlora',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF11182B),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF7957F5),
-          secondary: Color(0xFF40C8E8),
-        ),
-      ),
+      theme: AppTheme.dark(),
       home: const StartScreen(),
     );
   }
@@ -35,45 +31,34 @@ class _StartScreenState extends State<StartScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
+
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AppDimensions.spaceLg),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'Puzzlora',
-                  style: TextStyle(
-                    fontSize: 44,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFFF7F8FC),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
+                Text('Puzzlora', style: textTheme.headlineLarge),
+                const SizedBox(height: AppDimensions.spaceSm),
+                Text(
                   'Cinq univers. Une infinité de défis.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Color(0xFFA9B4CB),
-                  ),
+                  style: textTheme.bodyMedium,
                 ),
-                const SizedBox(height: 40),
+                const SizedBox(height: AppDimensions.spaceXl),
                 FilledButton(
                   onPressed: () => setState(() => _touches++),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(220, 56),
-                  ),
                   child: const Text('Toucher'),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppDimensions.spaceMd),
                 Text(
                   'Touches : $_touches',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    color: Color(0xFF40C8E8),
+                  style: textTheme.titleLarge?.copyWith(
+                    color: colors.secondary,
                   ),
                 ),
               ],
