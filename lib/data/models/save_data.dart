@@ -1,0 +1,116 @@
+/// Données sauvegardées du joueur (GDD, partie VIII).
+class SaveData {
+  const SaveData({
+    required this.nickname,
+    required this.level,
+    required this.experience,
+    required this.shards,
+    required this.grantedRewardIds,
+    required this.lastActivity,
+    required this.debugTouches,
+  });
+
+  /// Valeurs par défaut d'une nouvelle partie.
+  factory SaveData.defaults() => const SaveData(
+        nickname: 'Joueur',
+        level: 1,
+        experience: 0,
+        shards: 0,
+        grantedRewardIds: <String>[],
+        lastActivity: null,
+        debugTouches: 0,
+      );
+
+  /// Lecture tolérante : toute valeur absente ou invalide devient la
+  /// valeur par défaut, sans jamais faire planter l'application.
+  factory SaveData.fromJson(Map<String, dynamic> json) {
+    final defaults = SaveData.defaults();
+    final rewards = json['grantedRewardIds'];
+    final activity = json['lastActivity'];
+    return SaveData(
+      nickname: json['nickname'] is String
+          ? json['nickname'] as String
+          : defaults.nickname,
+      level: _readInt(json['level'], defaults.level, min: 1),
+      experience: _readInt(json['experience'], defaults.experience),
+      shards: _readInt(json['shards'], defaults.shards),
+      grantedRewardIds: rewards is List
+          ? rewards.whereType<String>().toList(growable: false)
+          : defaults.grantedRewardIds,
+      lastActivity: activity is String ? DateTime.tryParse(activity) : null,
+      debugTouches: _readInt(json['debugTouches'], defaults.debugTouches),
+    );
+  }
+
+  final String nickname;
+  final int level;
+  final int experience;
+
+  /// Monnaie virtuelle (Éclats).
+  final int shards;
+
+  /// Identifiants des récompenses déjà accordées (jamais deux fois).
+  final List<String> grantedRewardIds;
+  final DateTime? lastActivity;
+
+  /// Compteur provisoire pour tester la sauvegarde. À retirer à l'accueil.
+  final int debugTouches;
+
+  static int _readInt(Object? value, int fallback, {int min = 0}) {
+    if (value is int && value >= min) return value;
+    return fallback;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'nickname': nickname,
+        'level': level,
+        'experience': experience,
+        'shards': shards,
+        'grantedRewardIds': grantedRewardIds,
+        'lastActivity': lastActivity?.toIso8601String(),
+        'debugTouches': debugTouches,
+      };
+
+  SaveData copyWith({
+    String? nickname,
+    int? level,
+    int? experience,
+    int? shards,
+    List<String>? grantedRewardIds,
+    int? debugTouches,
+  }) =>
+      SaveData(
+        nickname: nickname ?? this.nickname,
+        level: level ?? this.level,
+        experience: experience ?? this.experience,
+        shards: shards ?? this.shards,
+        grantedRewardIds: grantedRewardIds ?? this.grantedRewardIds,
+        lastActivity: lastActivity,
+        debugTouches: debugTouches ?? this.debugTouches,
+      );
+
+  SaveData withActivity(DateTime moment) => SaveData(
+        nickname: nickname,
+        level: level,
+        experience: experience,
+        shards: shards,
+        grantedRewardIds: grantedRewardIds,
+        lastActivity: moment,
+        debugTouches: debugTouches,
+      );
+
+  /// Accorde une récompense une seule fois. Si l'identifiant a déjà été
+  /// accordé, rien ne change.
+  SaveData grantReward({
+    required String rewardId,
+    int shards = 0,
+    int experience = 0,
+  }) {
+    if (grantedRewardIds.contains(rewardId)) return this;
+    return copyWith(
+      shards: this.shards + shards,
+      experience: this.experience + experience,
+      grantedRewardIds: [...grantedRewardIds, rewardId],
+    );
+  }
+}
