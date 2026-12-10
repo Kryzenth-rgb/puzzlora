@@ -8,6 +8,10 @@ class SaveData {
     required this.grantedRewardIds,
     required this.lastActivity,
     required this.debugTouches,
+    this.soundEnabled = true,
+    this.musicEnabled = true,
+    this.vibrationEnabled = true,
+    this.animationsEnabled = true,
   });
 
   /// Valeurs par défaut d'une nouvelle partie.
@@ -39,6 +43,12 @@ class SaveData {
           : defaults.grantedRewardIds,
       lastActivity: activity is String ? DateTime.tryParse(activity) : null,
       debugTouches: _readInt(json['debugTouches'], defaults.debugTouches),
+      soundEnabled: _readBool(json['soundEnabled'], defaults.soundEnabled),
+      musicEnabled: _readBool(json['musicEnabled'], defaults.musicEnabled),
+      vibrationEnabled:
+          _readBool(json['vibrationEnabled'], defaults.vibrationEnabled),
+      animationsEnabled:
+          _readBool(json['animationsEnabled'], defaults.animationsEnabled),
     );
   }
 
@@ -53,11 +63,22 @@ class SaveData {
   final List<String> grantedRewardIds;
   final DateTime? lastActivity;
 
-  /// Compteur provisoire pour tester la sauvegarde. À retirer à l'accueil.
+  /// Compteur provisoire pour tester la sauvegarde. À retirer plus tard.
   final int debugTouches;
+
+  // Réglages (GDD, section 3.5).
+  final bool soundEnabled;
+  final bool musicEnabled;
+  final bool vibrationEnabled;
+  final bool animationsEnabled;
 
   static int _readInt(Object? value, int fallback, {int min = 0}) {
     if (value is int && value >= min) return value;
+    return fallback;
+  }
+
+  static bool _readBool(Object? value, bool fallback) {
+    if (value is bool) return value;
     return fallback;
   }
 
@@ -69,6 +90,10 @@ class SaveData {
         'grantedRewardIds': grantedRewardIds,
         'lastActivity': lastActivity?.toIso8601String(),
         'debugTouches': debugTouches,
+        'soundEnabled': soundEnabled,
+        'musicEnabled': musicEnabled,
+        'vibrationEnabled': vibrationEnabled,
+        'animationsEnabled': animationsEnabled,
       };
 
   SaveData copyWith({
@@ -78,6 +103,10 @@ class SaveData {
     int? shards,
     List<String>? grantedRewardIds,
     int? debugTouches,
+    bool? soundEnabled,
+    bool? musicEnabled,
+    bool? vibrationEnabled,
+    bool? animationsEnabled,
   }) =>
       SaveData(
         nickname: nickname ?? this.nickname,
@@ -87,6 +116,10 @@ class SaveData {
         grantedRewardIds: grantedRewardIds ?? this.grantedRewardIds,
         lastActivity: lastActivity,
         debugTouches: debugTouches ?? this.debugTouches,
+        soundEnabled: soundEnabled ?? this.soundEnabled,
+        musicEnabled: musicEnabled ?? this.musicEnabled,
+        vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
+        animationsEnabled: animationsEnabled ?? this.animationsEnabled,
       );
 
   SaveData withActivity(DateTime moment) => SaveData(
@@ -97,6 +130,10 @@ class SaveData {
         grantedRewardIds: grantedRewardIds,
         lastActivity: moment,
         debugTouches: debugTouches,
+        soundEnabled: soundEnabled,
+        musicEnabled: musicEnabled,
+        vibrationEnabled: vibrationEnabled,
+        animationsEnabled: animationsEnabled,
       );
 
   /// Accorde une récompense une seule fois. Si l'identifiant a déjà été
