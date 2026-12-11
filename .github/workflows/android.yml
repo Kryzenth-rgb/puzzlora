@@ -30,6 +30,13 @@ jobs:
       - name: Récupérer les dépendances
         run: flutter pub get
 
+      - name: Tester les règles des jeux
+        working-directory: packages/puzzlora_rules
+        run: |
+          dart pub get
+          dart analyze
+          dart test
+
       - name: Analyser le code
         run: flutter analyze --no-fatal-infos
 
