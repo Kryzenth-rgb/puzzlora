@@ -100,7 +100,7 @@ void main() {
     }
   });
 
-  testWidgets('L\'onglet Jeux affiche les cinq jeux, tous marqués Bientôt',
+  testWidgets('L\'onglet Jeux affiche les cinq jeux, Block Puzzle jouable',
       (tester) async {
     await pumpApp(tester);
     await openTab(tester, 'Jeux');
@@ -114,7 +114,8 @@ void main() {
     ]) {
       expect(find.text(name), findsOneWidget);
     }
-        expect(find.text('Bientôt'), findsNWidgets(4));
+    expect(find.text('Bientôt'), findsNWidgets(4));
+    expect(find.text('Jouer'), findsOneWidget);
   });
 
   testWidgets('Les onglets Défis, Collection et Boutique répondent',
