@@ -4,7 +4,9 @@ import 'package:puzzlora_rules/puzzlora_rules.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
+import '../../../app/theme/block_palette.dart';
 import 'block_puzzle_controller.dart';
+import 'widgets/block_tile.dart';
 
 /// Écran de Block Puzzle : plateau 8 x 8, trois pièces, pose par appuis.
 class BlockPuzzleScreen extends ConsumerWidget {
@@ -19,6 +21,7 @@ class BlockPuzzleScreen extends ConsumerWidget {
     final size = game.board.size;
 
     return Scaffold(
+      backgroundColor: BlockPalette.boardBackground,
       appBar: AppBar(title: const Text('Block Puzzle')),
       body: SafeArea(
         child: Padding(
@@ -29,26 +32,33 @@ class BlockPuzzleScreen extends ConsumerWidget {
               const SizedBox(height: AppDimensions.spaceMd),
               AspectRatio(
                 aspectRatio: 1,
-                child: GridView.count(
-                  crossAxisCount: size,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 3,
-                  crossAxisSpacing: 3,
-                  children: [
-                    for (var r = 0; r < size; r++)
-                      for (var c = 0; c < size; c++)
-                        _Cell(
-                          key: ValueKey('cell-$r-$c'),
-                          filled: game.board.isOccupied(r, c),
-                          onTap: () {
-                            if (selected == null) return;
-                            if (controller.tryPlace(selected, r, c)) {
-                              ref.read(selectedSlotProvider.notifier).state =
-                                  null;
-                            }
-                          },
-                        ),
-                  ],
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0B1020),
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusLarge),
+                  ),
+                  child: GridView.count(
+                    crossAxisCount: size,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 4,
+                    crossAxisSpacing: 4,
+                    children: [
+                      for (var r = 0; r < size; r++)
+                        for (var c = 0; c < size; c++)
+                          _Cell(
+                            key: ValueKey('cell-$r-$c'),
+                            filled: game.board.isOccupied(r, c),
+                            onTap: () {
+                              if (selected == null) return;
+                              if (controller.tryPlace(selected, r, c)) {
+                                ref.read(selectedSlotProvider.notifier).state =
+                                    null;
+                              }
+                            },
+                          ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: AppDimensions.spaceLg),
@@ -99,12 +109,20 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: AnimatedContainer(
+      child: AnimatedSwitcher(
         duration: AppDurations.interaction,
-        decoration: BoxDecoration(
-          color: filled ? AppColors.primary : AppColors.backgroundSecondary,
-          borderRadius: BorderRadius.circular(4),
-        ),
+        child: filled
+            ? const BlockTile(
+                key: ValueKey('filled'),
+                style: TileStyle(AppColors.secondary, TilePattern.plain),
+              )
+            : Container(
+                key: const ValueKey('empty'),
+                decoration: BoxDecoration(
+                  color: BlockPalette.emptyCell,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
       ),
     );
   }
@@ -127,18 +145,20 @@ class _TraySlot extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 96,
+        height: 110,
         margin: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: AppColors.backgroundSecondary,
           borderRadius: BorderRadius.circular(AppDimensions.radiusMedium),
           border: Border.all(
-            color: selected ? AppColors.secondary : Colors.transparent,
+            color: selected ? AppColors.reward : Colors.transparent,
             width: 2,
           ),
         ),
         child: Center(
-          child: piece == null ? const SizedBox() : _PiecePreview(piece: piece!),
+          child: piece == null
+              ? const SizedBox()
+              : _PiecePreview(piece: piece!),
         ),
       ),
     );
@@ -152,29 +172,22 @@ class _PiecePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final filled = {for (final c in piece.cells) (c.row, c.col)};
+    const cell = 22.0;
+    final style = BlockPalette.styleFor(piece.id);
     return SizedBox(
-      width: piece.width * 16.0,
-      height: piece.height * 16.0,
-      child: Column(
+      width: piece.width * cell,
+      height: piece.height * cell,
+      child: Stack(
         children: [
-          for (var r = 0; r < piece.height; r++)
-            Expanded(
-              child: Row(
-                children: [
-                  for (var c = 0; c < piece.width; c++)
-                    Expanded(
-                      child: Container(
-                        margin: const EdgeInsets.all(1),
-                        decoration: BoxDecoration(
-                          color: filled.contains((r, c))
-                              ? AppColors.reward
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                    ),
-                ],
+          for (final c in piece.cells)
+            Positioned(
+              left: c.col * cell,
+              top: c.row * cell,
+              width: cell,
+              height: cell,
+              child: Padding(
+                padding: const EdgeInsets.all(1),
+                child: BlockTile(style: style),
               ),
             ),
         ],
