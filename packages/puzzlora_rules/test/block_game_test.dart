@@ -152,15 +152,18 @@ void main() {
   });
 
   test('Fin de partie après un coup : plus aucune pièce ne rentre', () {
+    // Plateau réaliste : aucune ligne ni colonne pleine. Une seule place
+    // pour la pièce (deux cases côte à côte en haut à gauche). Après le
+    // coup, il ne reste que des cases vides isolées.
     final board = BlockBoard.fromRows([
       '..#.####',
-      '########',
-      '########',
-      '########',
-      '########',
-      '#.######',
-      '########',
       '.#######',
+      '#.######',
+      '##.#####',
+      '####.###',
+      '#####.##',
+      '######.#',
+      '#######.',
     ]);
     final game = BlockGame.start(seed: 1, pool: [piece('h2')], board: board);
     expect(game.status, BlockGameStatus.playing);
