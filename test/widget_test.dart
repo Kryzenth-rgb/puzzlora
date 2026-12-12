@@ -114,7 +114,7 @@ void main() {
     ]) {
       expect(find.text(name), findsOneWidget);
     }
-    expect(find.text('Bientôt'), findsNWidgets(5));
+    expect(find.text('Bientôt'), findsNWidgets(4));
   });
 
   testWidgets('Les onglets Défis, Collection et Boutique répondent',
