@@ -1,6 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/material.dart';
 import 'package:puzzlora/app/app.dart';
 import 'package:puzzlora/core/storage/memory_save_gateway.dart';
 import 'package:puzzlora/core/storage/save_controller.dart';
@@ -14,7 +14,8 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
-    final data = SaveData.defaults();
+    // Animations désactivées : l'accueil animé ne bloque plus le test.
+    final data = SaveData.defaults().copyWith(animationsEnabled: false);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
