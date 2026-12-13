@@ -1,4 +1,4 @@
-name: Compilation Android et web
+name: Compilation Android
 
 on:
   push:
@@ -7,12 +7,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
 
 jobs:
   build:
@@ -30,8 +24,8 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Générer le dossier Android et web
-        run: flutter create --platforms=android,web --org com.puzzlora --project-name puzzlora .
+      - name: Générer le dossier Android
+        run: flutter create --platforms=android --org com.puzzlora --project-name puzzlora .
 
       - name: Récupérer les dépendances
         run: flutter pub get
@@ -49,30 +43,11 @@ jobs:
       - name: Lancer les tests
         run: flutter test
 
-      - name: Compiler l'APK de test
-        run: flutter build apk --debug
+      - name: Compiler l'APK léger
+        run: flutter build apk --release
 
       - name: Publier l'APK
         uses: actions/upload-artifact@v4
         with:
-          name: puzzlora-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
-
-      - name: Compiler la version web de test
-        run: flutter build web --release --base-href "/puzzlora/"
-
-      - name: Publier la version web
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: build/web
-
-  deploy-web:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Mettre en ligne sur GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          name: puzzlora-apk-leger
+          path: build/app/outputs/flutter-apk/app-release.apk
