@@ -30,7 +30,7 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Générer le dossier Android
+      - name: Générer le dossier Android et web
         run: flutter create --platforms=android,web --org com.puzzlora --project-name puzzlora .
 
       - name: Récupérer les dépendances
@@ -59,7 +59,7 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
 
       - name: Compiler la version web de test
-        run: flutter build web --release --base-href /puzzlora/
+        run: flutter build web --release --base-href "/puzzlora/"
 
       - name: Publier la version web
         uses: actions/upload-pages-artifact@v3
