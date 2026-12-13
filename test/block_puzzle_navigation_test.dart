@@ -8,7 +8,7 @@ import 'package:puzzlora/core/storage/save_gateway.dart';
 import 'package:puzzlora/data/models/save_data.dart';
 
 void main() {
-  testWidgets('Depuis l\'onglet Jeux, Block Puzzle s\'ouvre au toucher',
+  testWidgets('Depuis l\'onglet Jeux, la page de Block Puzzle s\'ouvre',
       (tester) async {
     tester.view.physicalSize = const Size(3000, 4200);
     tester.view.devicePixelRatio = 3;
@@ -39,7 +39,7 @@ void main() {
     await tester.tap(find.text('Block Puzzle'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Score 0'), findsOneWidget);
-    expect(find.byKey(const ValueKey('cell-0-0')), findsOneWidget);
+    expect(find.text('Jouer'), findsOneWidget);
+    expect(find.text('Style'), findsOneWidget);
   });
 }
