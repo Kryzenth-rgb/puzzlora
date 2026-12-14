@@ -12,6 +12,7 @@ class SaveData {
     this.musicEnabled = true,
     this.vibrationEnabled = true,
     this.animationsEnabled = true,
+    this.blockBestScore = 0,
   });
 
   /// Valeurs par défaut d'une nouvelle partie.
@@ -49,6 +50,8 @@ class SaveData {
           _readBool(json['vibrationEnabled'], defaults.vibrationEnabled),
       animationsEnabled:
           _readBool(json['animationsEnabled'], defaults.animationsEnabled),
+      blockBestScore:
+          _readInt(json['blockBestScore'], defaults.blockBestScore),
     );
   }
 
@@ -72,6 +75,9 @@ class SaveData {
   final bool vibrationEnabled;
   final bool animationsEnabled;
 
+  /// Meilleur score de Block Puzzle (mode classique).
+  final int blockBestScore;
+
   static int _readInt(Object? value, int fallback, {int min = 0}) {
     if (value is int && value >= min) return value;
     return fallback;
@@ -94,6 +100,7 @@ class SaveData {
         'musicEnabled': musicEnabled,
         'vibrationEnabled': vibrationEnabled,
         'animationsEnabled': animationsEnabled,
+        'blockBestScore': blockBestScore,
       };
 
   SaveData copyWith({
@@ -107,6 +114,7 @@ class SaveData {
     bool? musicEnabled,
     bool? vibrationEnabled,
     bool? animationsEnabled,
+    int? blockBestScore,
   }) =>
       SaveData(
         nickname: nickname ?? this.nickname,
@@ -120,6 +128,7 @@ class SaveData {
         musicEnabled: musicEnabled ?? this.musicEnabled,
         vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
         animationsEnabled: animationsEnabled ?? this.animationsEnabled,
+        blockBestScore: blockBestScore ?? this.blockBestScore,
       );
 
   SaveData withActivity(DateTime moment) => SaveData(
@@ -134,7 +143,12 @@ class SaveData {
         musicEnabled: musicEnabled,
         vibrationEnabled: vibrationEnabled,
         animationsEnabled: animationsEnabled,
+        blockBestScore: blockBestScore,
       );
+
+  /// Garde le meilleur score de Block Puzzle : il ne baisse jamais.
+  SaveData withBlockScore(int score) =>
+      score > blockBestScore ? copyWith(blockBestScore: score) : this;
 
   /// Accorde une récompense une seule fois. Si l'identifiant a déjà été
   /// accordé, rien ne change.
