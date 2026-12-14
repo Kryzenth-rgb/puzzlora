@@ -5,6 +5,7 @@ import 'package:puzzlora_rules/puzzlora_rules.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/block_palette.dart';
+import '../../../core/storage/save_controller.dart';
 import 'block_puzzle_controller.dart';
 import 'widgets/block_tile.dart';
 
@@ -26,6 +27,10 @@ class _BlockPuzzleScreenState extends ConsumerState<BlockPuzzleScreen> {
 
   int? _dragSlot;
   Offset? _dragGlobal;
+
+  /// Meilleur score connu à la fin de la partie (null tant qu'elle dure).
+  int? _best;
+  bool _newRecord = false;
 
   RenderBox? _box(GlobalKey key) {
     final object = key.currentContext?.findRenderObject();
@@ -94,6 +99,23 @@ class _BlockPuzzleScreenState extends ConsumerState<BlockPuzzleScreen> {
   void _restart() {
     ref.read(blockPuzzleProvider.notifier).restart();
     ref.read(selectedSlotProvider.notifier).state = null;
+    setState(() {
+      _best = null;
+      _newRecord = false;
+    });
+  }
+
+  /// Fin de partie : enregistre le meilleur score et prépare l'affichage.
+  Future<void> _onGameOver(int score) async {
+    final previousBest = ref.read(saveControllerProvider).blockBestScore;
+    await ref
+        .read(saveControllerProvider.notifier)
+        .update((data) => data.withBlockScore(score));
+    if (!mounted) return;
+    setState(() {
+      _newRecord = score > previousBest;
+      _best = score > previousBest ? score : previousBest;
+    });
   }
 
   Widget? _floatingPiece(BlockGame game, int size) {
@@ -116,6 +138,12 @@ class _BlockPuzzleScreenState extends ConsumerState<BlockPuzzleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<BlockGame>(blockPuzzleProvider, (previous, next) {
+      if (next.isOver && !(previous?.isOver ?? false)) {
+        _onGameOver(next.score);
+      }
+    });
+
     final game = ref.watch(blockPuzzleProvider);
     final selected = ref.watch(selectedSlotProvider);
     final ids = ref.watch(tilePieceIdsProvider);
@@ -123,27 +151,44 @@ class _BlockPuzzleScreenState extends ConsumerState<BlockPuzzleScreen> {
     final textTheme = Theme.of(context).textTheme;
     final size = game.board.size;
 
-    // Aperçu de la pose pendant le glisser.
-    final preview = <int>{};
-    var previewValid = false;
+    // Aperçu pendant le glisser : la pièce garde sa couleur, et les lignes
+    // ou colonnes qui vont disparaître s'illuminent à cette couleur.
+    final ghost = <int>{};
+    final clearing = <int>{};
+    Color? ghostColor;
     final dragSlot = _dragSlot;
     final dragPiece = dragSlot == null ? null : game.tray[dragSlot];
     if (dragSlot != null && dragPiece != null) {
       final landing = _landing(dragPiece, size);
-      if (landing != null) {
-        previewValid = game.canPlace(dragSlot, landing.row, landing.col);
+      if (landing != null &&
+          game.canPlace(dragSlot, landing.row, landing.col)) {
+        ghostColor = BlockPalette.styleFor(dragPiece.id).color;
         for (final cell in dragPiece.cells) {
-          final r = landing.row + cell.row;
-          final c = landing.col + cell.col;
-          if (r >= 0 && r < size && c >= 0 && c < size) {
-            preview.add(r * size + c);
+          ghost.add(
+            (landing.row + cell.row) * size + (landing.col + cell.col),
+          );
+        }
+        final outcome = game.board.apply(dragPiece, landing.row, landing.col);
+        for (final r in outcome.clearedRows) {
+          for (var c = 0; c < size; c++) {
+            clearing.add(r * size + c);
+          }
+        }
+        for (final c in outcome.clearedColumns) {
+          for (var r = 0; r < size; r++) {
+            clearing.add(r * size + c);
           }
         }
       }
     }
-    final previewColor = previewValid
-        ? const Color(0x8862D6A2)
-        : const Color(0x88FF6B78);
+
+    Color? overlayFor(int index) {
+      final color = ghostColor;
+      if (color == null) return null;
+      if (clearing.contains(index)) return color.withValues(alpha: 0.85);
+      if (ghost.contains(index)) return color.withValues(alpha: 0.55);
+      return null;
+    }
 
     final floating = _floatingPiece(game, size);
 
@@ -212,9 +257,8 @@ class _BlockPuzzleScreenState extends ConsumerState<BlockPuzzleScreen> {
                                     _Cell(
                                       key: ValueKey('cell-$r-$c'),
                                       style: _styleAt(game, ids, r, c, size),
-                                      preview: preview.contains(r * size + c)
-                                          ? previewColor
-                                          : null,
+                                      overlay: overlayFor(r * size + c),
+                                      highlight: clearing.contains(r * size + c),
                                       onTap: () {
                                         final slot =
                                             ref.read(selectedSlotProvider);
@@ -234,6 +278,8 @@ class _BlockPuzzleScreenState extends ConsumerState<BlockPuzzleScreen> {
                             Positioned.fill(
                               child: _GameOverPanel(
                                 score: game.score,
+                                best: _best,
+                                newRecord: _newRecord,
                                 onReplay: _restart,
                               ),
                             ),
@@ -334,18 +380,20 @@ class _Cell extends StatelessWidget {
   const _Cell({
     super.key,
     required this.style,
-    required this.preview,
+    required this.overlay,
+    required this.highlight,
     required this.onTap,
   });
 
   final TileStyle? style;
-  final Color? preview;
+  final Color? overlay;
+  final bool highlight;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tile = style;
-    final overlay = preview;
+    final overlayColor = overlay;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -374,11 +422,14 @@ class _Cell extends StatelessWidget {
                     style: tile,
                   ),
           ),
-          if (overlay != null)
+          if (overlayColor != null)
             DecoratedBox(
               decoration: BoxDecoration(
-                color: overlay,
+                color: overlayColor,
                 borderRadius: BorderRadius.circular(6),
+                border: highlight
+                    ? Border.all(color: const Color(0xCCFFFFFF), width: 1.5)
+                    : null,
               ),
             ),
         ],
@@ -480,14 +531,22 @@ class _PieceView extends StatelessWidget {
 }
 
 class _GameOverPanel extends StatelessWidget {
-  const _GameOverPanel({required this.score, required this.onReplay});
+  const _GameOverPanel({
+    required this.score,
+    required this.best,
+    required this.newRecord,
+    required this.onReplay,
+  });
 
   final int score;
+  final int? best;
+  final bool newRecord;
   final VoidCallback onReplay;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final bestValue = best;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: const Color(0xDD11182B),
@@ -503,6 +562,16 @@ class _GameOverPanel extends StatelessWidget {
               'Votre score : $score',
               style: textTheme.titleLarge?.copyWith(color: AppColors.reward),
             ),
+            if (bestValue != null) ...[
+              const SizedBox(height: AppDimensions.spaceXs),
+              Text(
+                newRecord ? 'Nouveau record !' : 'Meilleur score : $bestValue',
+                style: textTheme.bodyLarge?.copyWith(
+                  color: newRecord ? AppColors.success : AppColors.textSecondary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
             const SizedBox(height: AppDimensions.spaceMd),
             FilledButton(onPressed: onReplay, child: const Text('Rejouer')),
           ],
