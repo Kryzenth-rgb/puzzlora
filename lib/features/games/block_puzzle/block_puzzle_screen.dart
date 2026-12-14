@@ -8,121 +8,380 @@ import '../../../app/theme/block_palette.dart';
 import 'block_puzzle_controller.dart';
 import 'widgets/block_tile.dart';
 
-/// Écran de Block Puzzle : plateau 8 x 8, trois pièces, pose par appuis.
-class BlockPuzzleScreen extends ConsumerWidget {
+const double _boardPadding = 8;
+const double _cellGap = 4;
+const double _liftCells = 1.6;
+
+/// Écran de Block Puzzle : glisser-déposer avec aperçu, ou deux appuis.
+class BlockPuzzleScreen extends ConsumerStatefulWidget {
   const BlockPuzzleScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BlockPuzzleScreen> createState() => _BlockPuzzleScreenState();
+}
+
+class _BlockPuzzleScreenState extends ConsumerState<BlockPuzzleScreen> {
+  final GlobalKey _stackKey = GlobalKey();
+  final GlobalKey _boardKey = GlobalKey();
+
+  int? _dragSlot;
+  Offset? _dragGlobal;
+
+  RenderBox? _box(GlobalKey key) {
+    final object = key.currentContext?.findRenderObject();
+    if (object is RenderBox && object.hasSize) return object;
+    return null;
+  }
+
+  double? _pitch(int size) {
+    final board = _box(_boardKey);
+    if (board == null) return null;
+    return (board.size.width - 2 * _boardPadding + _cellGap) / size;
+  }
+
+  /// Case du plateau où la pièce atterrirait (coin haut-gauche).
+  ({int row, int col})? _landing(BlockPiece piece, int size) {
+    final global = _dragGlobal;
+    final board = _box(_boardKey);
+    final pitch = _pitch(size);
+    if (global == null || board == null || pitch == null) return null;
+    final local = board.globalToLocal(global);
+    final left = local.dx - piece.width * pitch / 2;
+    final top = local.dy - _liftCells * pitch - piece.height * pitch / 2;
+    return (
+      row: ((top - _boardPadding) / pitch).round(),
+      col: ((left - _boardPadding) / pitch).round(),
+    );
+  }
+
+  void _onDragStart(int slot, DragStartDetails details) {
+    ref.read(selectedSlotProvider.notifier).state = null;
+    setState(() {
+      _dragSlot = slot;
+      _dragGlobal = details.globalPosition;
+    });
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    if (_dragSlot == null) return;
+    setState(() => _dragGlobal = details.globalPosition);
+  }
+
+  void _onDragEnd() {
+    final slot = _dragSlot;
+    if (slot != null) {
+      final game = ref.read(blockPuzzleProvider);
+      final piece = game.tray[slot];
+      if (piece != null) {
+        final landing = _landing(piece, game.board.size);
+        if (landing != null) {
+          ref
+              .read(blockPuzzleProvider.notifier)
+              .tryPlace(slot, landing.row, landing.col);
+        }
+      }
+    }
+    _onDragCancel();
+  }
+
+  void _onDragCancel() {
+    setState(() {
+      _dragSlot = null;
+      _dragGlobal = null;
+    });
+  }
+
+  void _restart() {
+    ref.read(blockPuzzleProvider.notifier).restart();
+    ref.read(selectedSlotProvider.notifier).state = null;
+  }
+
+  Widget? _floatingPiece(BlockGame game, int size) {
+    final slot = _dragSlot;
+    final global = _dragGlobal;
+    if (slot == null || global == null) return null;
+    final piece = game.tray[slot];
+    final stack = _box(_stackKey);
+    final pitch = _pitch(size);
+    if (piece == null || stack == null || pitch == null) return null;
+    final local = stack.globalToLocal(global);
+    return Positioned(
+      left: local.dx - piece.width * pitch / 2,
+      top: local.dy - _liftCells * pitch - piece.height * pitch / 2,
+      child: IgnorePointer(
+        child: _PieceView(piece: piece, cell: pitch, gap: _cellGap),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final game = ref.watch(blockPuzzleProvider);
     final selected = ref.watch(selectedSlotProvider);
+    final ids = ref.watch(tilePieceIdsProvider);
     final controller = ref.read(blockPuzzleProvider.notifier);
     final textTheme = Theme.of(context).textTheme;
     final size = game.board.size;
 
+    // Aperçu de la pose pendant le glisser.
+    final preview = <int>{};
+    var previewValid = false;
+    final dragSlot = _dragSlot;
+    final dragPiece = dragSlot == null ? null : game.tray[dragSlot];
+    if (dragSlot != null && dragPiece != null) {
+      final landing = _landing(dragPiece, size);
+      if (landing != null) {
+        previewValid = game.canPlace(dragSlot, landing.row, landing.col);
+        for (final cell in dragPiece.cells) {
+          final r = landing.row + cell.row;
+          final c = landing.col + cell.col;
+          if (r >= 0 && r < size && c >= 0 && c < size) {
+            preview.add(r * size + c);
+          }
+        }
+      }
+    }
+    final previewColor = previewValid
+        ? const Color(0x8862D6A2)
+        : const Color(0x88FF6B78);
+
+    final floating = _floatingPiece(game, size);
+
     return Scaffold(
       backgroundColor: BlockPalette.boardBackground,
       appBar: AppBar(title: const Text('Block Puzzle')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppDimensions.spaceMd),
-          child: Column(
-            children: [
-              Text('Score ${game.score}', style: textTheme.titleLarge),
-              const SizedBox(height: AppDimensions.spaceMd),
-              AspectRatio(
-                aspectRatio: 1,
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0B1020),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusLarge),
-                  ),
-                  child: GridView.count(
-                    crossAxisCount: size,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 4,
-                    crossAxisSpacing: 4,
-                    children: [
-                      for (var r = 0; r < size; r++)
-                        for (var c = 0; c < size; c++)
-                          _Cell(
-                            key: ValueKey('cell-$r-$c'),
-                            filled: game.board.isOccupied(r, c),
-                            onTap: () {
-                              if (selected == null) return;
-                              if (controller.tryPlace(selected, r, c)) {
-                                ref.read(selectedSlotProvider.notifier).state =
-                                    null;
-                              }
-                            },
-                          ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppDimensions.spaceLg),
-              Row(
-                children: [
-                  for (var i = 0; i < BlockGame.traySize; i++)
-                    Expanded(
-                      child: _TraySlot(
-                        key: ValueKey('slot-$i'),
-                        piece: game.tray[i],
-                        selected: selected == i,
-                        onTap: game.tray[i] == null
-                            ? null
-                            : () => ref
-                                .read(selectedSlotProvider.notifier)
-                                .state = selected == i ? null : i,
+      body: Stack(
+        key: _stackKey,
+        fit: StackFit.expand,
+        children: [
+          const Positioned.fill(
+            child: RepaintBoundary(child: _GameBackground()),
+          ),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final byWidth = constraints.maxWidth - 2 * AppDimensions.spaceMd;
+                final byHeight = constraints.maxHeight - 250;
+                final raw = byWidth < byHeight ? byWidth : byHeight;
+                final boardSide = raw < 200 ? 200.0 : raw;
+
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Score ${game.score}',
+                      style: textTheme.headlineLarge?.copyWith(
+                        fontSize: 40,
+                        shadows: const [
+                          Shadow(color: AppColors.primary, blurRadius: 18),
+                        ],
                       ),
                     ),
-                ],
-              ),
-              const Spacer(),
-              if (game.isOver) ...[
-                Text('Partie terminée', style: textTheme.titleLarge),
-                const SizedBox(height: AppDimensions.spaceSm),
-                FilledButton(
-                  onPressed: () {
-                    controller.restart();
-                    ref.read(selectedSlotProvider.notifier).state = null;
-                  },
-                  child: const Text('Rejouer'),
-                ),
+                    const SizedBox(height: AppDimensions.spaceMd),
+                    Container(
+                      key: _boardKey,
+                      width: boardSide,
+                      height: boardSide,
+                      padding: const EdgeInsets.all(_boardPadding),
+                      decoration: BoxDecoration(
+                        color: const Color(0xCC0B1020),
+                        borderRadius:
+                            BorderRadius.circular(AppDimensions.radiusLarge),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.6),
+                          width: 2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primary.withValues(alpha: 0.35),
+                            blurRadius: 24,
+                          ),
+                        ],
+                      ),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: GridView.count(
+                              crossAxisCount: size,
+                              physics: const NeverScrollableScrollPhysics(),
+                              mainAxisSpacing: _cellGap,
+                              crossAxisSpacing: _cellGap,
+                              children: [
+                                for (var r = 0; r < size; r++)
+                                  for (var c = 0; c < size; c++)
+                                    _Cell(
+                                      key: ValueKey('cell-$r-$c'),
+                                      style: _styleAt(game, ids, r, c, size),
+                                      preview: preview.contains(r * size + c)
+                                          ? previewColor
+                                          : null,
+                                      onTap: () {
+                                        final slot =
+                                            ref.read(selectedSlotProvider);
+                                        if (slot == null) return;
+                                        if (controller.tryPlace(slot, r, c)) {
+                                          ref
+                                              .read(selectedSlotProvider
+                                                  .notifier)
+                                              .state = null;
+                                        }
+                                      },
+                                    ),
+                              ],
+                            ),
+                          ),
+                          if (game.isOver)
+                            Positioned.fill(
+                              child: _GameOverPanel(
+                                score: game.score,
+                                onReplay: _restart,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spaceLg),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.spaceMd,
+                      ),
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < BlockGame.traySize; i++)
+                            Expanded(
+                              child: _TraySlot(
+                                key: ValueKey('slot-$i'),
+                                piece: game.tray[i],
+                                selected: selected == i,
+                                dragging: _dragSlot == i,
+                                onTap: game.tray[i] == null
+                                    ? null
+                                    : () => ref
+                                            .read(selectedSlotProvider.notifier)
+                                            .state =
+                                        ref.read(selectedSlotProvider) == i
+                                            ? null
+                                            : i,
+                                onDragStart: (d) => _onDragStart(i, d),
+                                onDragUpdate: _onDragUpdate,
+                                onDragEnd: _onDragEnd,
+                                onDragCancel: _onDragCancel,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          if (floating != null) floating,
+        ],
+      ),
+    );
+  }
+
+  TileStyle? _styleAt(
+    BlockGame game,
+    Map<int, String> ids,
+    int r,
+    int c,
+    int size,
+  ) {
+    if (!game.board.isOccupied(r, c)) return null;
+    final id = ids[r * size + c];
+    if (id == null) {
+      return const TileStyle(AppColors.secondary, TilePattern.plain);
+    }
+    return BlockPalette.styleFor(id);
+  }
+}
+
+class _GameBackground extends StatelessWidget {
+  const _GameBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          'assets/images/block_home_background.png',
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stack) =>
+              const ColoredBox(color: BlockPalette.boardBackground),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0xCC11182B),
+                Color(0xAA11182B),
+                Color(0xE611182B),
               ],
-            ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
 
 class _Cell extends StatelessWidget {
-  const _Cell({super.key, required this.filled, required this.onTap});
+  const _Cell({
+    super.key,
+    required this.style,
+    required this.preview,
+    required this.onTap,
+  });
 
-  final bool filled;
+  final TileStyle? style;
+  final Color? preview;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final tile = style;
+    final overlay = preview;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: AnimatedSwitcher(
-        duration: AppDurations.interaction,
-        child: filled
-            ? const BlockTile(
-                key: ValueKey('filled'),
-                style: TileStyle(AppColors.secondary, TilePattern.plain),
-              )
-            : Container(
-                key: const ValueKey('empty'),
-                decoration: BoxDecoration(
-                  color: BlockPalette.emptyCell,
-                  borderRadius: BorderRadius.circular(6),
-                ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: BlockPalette.emptyCell,
+              borderRadius: BorderRadius.circular(6),
+            ),
+          ),
+          AnimatedSwitcher(
+            duration: AppDurations.interaction,
+            transitionBuilder: (child, animation) => ScaleTransition(
+              scale: CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutBack,
               ),
+              child: child,
+            ),
+            child: tile == null
+                ? const SizedBox.expand(key: ValueKey('none'))
+                : BlockTile(
+                    key: ValueKey('tile-${tile.color.hashCode}'),
+                    style: tile,
+                  ),
+          ),
+          if (overlay != null)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: overlay,
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -133,46 +392,70 @@ class _TraySlot extends StatelessWidget {
     super.key,
     required this.piece,
     required this.selected,
+    required this.dragging,
     required this.onTap,
+    required this.onDragStart,
+    required this.onDragUpdate,
+    required this.onDragEnd,
+    required this.onDragCancel,
   });
 
   final BlockPiece? piece;
   final bool selected;
+  final bool dragging;
   final VoidCallback? onTap;
+  final ValueChanged<DragStartDetails> onDragStart;
+  final ValueChanged<DragUpdateDetails> onDragUpdate;
+  final VoidCallback onDragEnd;
+  final VoidCallback onDragCancel;
 
   @override
   Widget build(BuildContext context) {
+    final current = piece;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
+      onPanStart: current == null ? null : onDragStart,
+      onPanUpdate: current == null ? null : onDragUpdate,
+      onPanEnd: current == null ? null : (_) => onDragEnd(),
+      onPanCancel: current == null ? null : onDragCancel,
       child: Container(
-        height: 110,
+        height: 112,
         margin: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: AppColors.backgroundSecondary,
+          color: const Color(0x2211182B),
           borderRadius: BorderRadius.circular(AppDimensions.radiusMedium),
           border: Border.all(
-            color: selected ? AppColors.reward : Colors.transparent,
+            color: selected ? AppColors.reward : const Color(0x33FFFFFF),
             width: 2,
           ),
         ),
         child: Center(
-          child: piece == null
+          child: current == null
               ? const SizedBox()
-              : _PiecePreview(piece: piece!),
+              : Opacity(
+                  opacity: dragging ? 0.25 : 1,
+                  child: _PieceView(piece: current, cell: 22, gap: 2),
+                ),
         ),
       ),
     );
   }
 }
 
-class _PiecePreview extends StatelessWidget {
-  const _PiecePreview({required this.piece});
+class _PieceView extends StatelessWidget {
+  const _PieceView({
+    required this.piece,
+    required this.cell,
+    required this.gap,
+  });
 
   final BlockPiece piece;
+  final double cell;
+  final double gap;
 
   @override
   Widget build(BuildContext context) {
-    const cell = 22.0;
     final style = BlockPalette.styleFor(piece.id);
     return SizedBox(
       width: piece.width * cell,
@@ -186,11 +469,44 @@ class _PiecePreview extends StatelessWidget {
               width: cell,
               height: cell,
               child: Padding(
-                padding: const EdgeInsets.all(1),
+                padding: EdgeInsets.all(gap / 2),
                 child: BlockTile(style: style),
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _GameOverPanel extends StatelessWidget {
+  const _GameOverPanel({required this.score, required this.onReplay});
+
+  final int score;
+  final VoidCallback onReplay;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xDD11182B),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusMedium),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Partie terminée', style: textTheme.titleLarge),
+            const SizedBox(height: AppDimensions.spaceSm),
+            Text(
+              'Votre score : $score',
+              style: textTheme.titleLarge?.copyWith(color: AppColors.reward),
+            ),
+            const SizedBox(height: AppDimensions.spaceMd),
+            FilledButton(onPressed: onReplay, child: const Text('Rejouer')),
+          ],
+        ),
       ),
     );
   }
