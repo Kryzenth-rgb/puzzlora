@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/widgets/coming_soon_view.dart';
 import '../features/games/block_puzzle/block_puzzle_home.dart';
 import '../features/games/block_puzzle/block_puzzle_screen.dart';
+import '../features/games/block_puzzle/block_style_screen.dart';
 import '../features/games/games_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -86,11 +87,7 @@ GoRouter createRouter() {
           ),
           GoRoute(
             path: 'style',
-            builder: (context, state) => const ComingSoonView(
-              icon: Icons.palette_rounded,
-              title: 'Style',
-              message: 'Le choix du style arrive à l\'étape suivante.',
-            ),
+            builder: (context, state) => const BlockStyleScreen(),
           ),
         ],
       ),
