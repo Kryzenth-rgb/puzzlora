@@ -50,9 +50,11 @@ class BlockPiece {
   int get cellCount => cells.length;
 }
 
-/// Les 21 pièces du lancement.
+/// Les 37 pièces du lancement. Une forme tournée dans un autre sens compte
+/// comme une pièce à part : un L existe donc dans ses quatre orientations.
 abstract final class BlockPieceCatalog {
   static final List<BlockPiece> all = List.unmodifiable([
+    // Petites et grandes pièces d'origine (21).
     BlockPiece.fromRows('dot', ['#']),
     BlockPiece.fromRows('h2', ['##']),
     BlockPiece.fromRows('v2', ['#', '#']),
@@ -74,6 +76,27 @@ abstract final class BlockPieceCatalog {
     BlockPiece.fromRows('bigl_tr', ['###', '..#', '..#']),
     BlockPiece.fromRows('bigl_bl', ['#..', '#..', '###']),
     BlockPiece.fromRows('bigl_br', ['..#', '..#', '###']),
+    // L : quatre orientations.
+    BlockPiece.fromRows('l1', ['#.', '#.', '##']),
+    BlockPiece.fromRows('l2', ['###', '#..']),
+    BlockPiece.fromRows('l3', ['##', '.#', '.#']),
+    BlockPiece.fromRows('l4', ['..#', '###']),
+    // J : quatre orientations.
+    BlockPiece.fromRows('j1', ['.#', '.#', '##']),
+    BlockPiece.fromRows('j2', ['#..', '###']),
+    BlockPiece.fromRows('j3', ['##', '#.', '#.']),
+    BlockPiece.fromRows('j4', ['###', '..#']),
+    // T : quatre orientations.
+    BlockPiece.fromRows('t1', ['.#.', '###']),
+    BlockPiece.fromRows('t2', ['#.', '##', '#.']),
+    BlockPiece.fromRows('t3', ['###', '.#.']),
+    BlockPiece.fromRows('t4', ['.#', '##', '.#']),
+    // S : deux orientations.
+    BlockPiece.fromRows('s1', ['.##', '##.']),
+    BlockPiece.fromRows('s2', ['#.', '##', '.#']),
+    // Z : deux orientations.
+    BlockPiece.fromRows('z1', ['##.', '.##']),
+    BlockPiece.fromRows('z2', ['.#', '##', '#.']),
   ]);
 
   static BlockPiece byId(String id) => all.firstWhere(
