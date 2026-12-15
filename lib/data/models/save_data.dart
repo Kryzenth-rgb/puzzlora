@@ -13,6 +13,7 @@ class SaveData {
     this.vibrationEnabled = true,
     this.animationsEnabled = true,
     this.blockBestScore = 0,
+    this.blockSkin = 'classic',
   });
 
   /// Valeurs par défaut d'une nouvelle partie.
@@ -32,6 +33,7 @@ class SaveData {
     final defaults = SaveData.defaults();
     final rewards = json['grantedRewardIds'];
     final activity = json['lastActivity'];
+    final skin = json['blockSkin'];
     return SaveData(
       nickname: json['nickname'] is String
           ? json['nickname'] as String
@@ -52,6 +54,7 @@ class SaveData {
           _readBool(json['animationsEnabled'], defaults.animationsEnabled),
       blockBestScore:
           _readInt(json['blockBestScore'], defaults.blockBestScore),
+      blockSkin: skin is String && skin.isNotEmpty ? skin : defaults.blockSkin,
     );
   }
 
@@ -78,6 +81,9 @@ class SaveData {
   /// Meilleur score de Block Puzzle (mode classique).
   final int blockBestScore;
 
+  /// Style des blocs de Block Puzzle (identifiant du style).
+  final String blockSkin;
+
   static int _readInt(Object? value, int fallback, {int min = 0}) {
     if (value is int && value >= min) return value;
     return fallback;
@@ -101,6 +107,7 @@ class SaveData {
         'vibrationEnabled': vibrationEnabled,
         'animationsEnabled': animationsEnabled,
         'blockBestScore': blockBestScore,
+        'blockSkin': blockSkin,
       };
 
   SaveData copyWith({
@@ -115,6 +122,7 @@ class SaveData {
     bool? vibrationEnabled,
     bool? animationsEnabled,
     int? blockBestScore,
+    String? blockSkin,
   }) =>
       SaveData(
         nickname: nickname ?? this.nickname,
@@ -129,6 +137,7 @@ class SaveData {
         vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
         animationsEnabled: animationsEnabled ?? this.animationsEnabled,
         blockBestScore: blockBestScore ?? this.blockBestScore,
+        blockSkin: blockSkin ?? this.blockSkin,
       );
 
   SaveData withActivity(DateTime moment) => SaveData(
@@ -144,6 +153,7 @@ class SaveData {
         vibrationEnabled: vibrationEnabled,
         animationsEnabled: animationsEnabled,
         blockBestScore: blockBestScore,
+        blockSkin: blockSkin,
       );
 
   /// Garde le meilleur score de Block Puzzle : il ne baisse jamais.
