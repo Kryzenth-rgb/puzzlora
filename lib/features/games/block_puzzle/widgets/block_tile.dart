@@ -14,7 +14,7 @@ class BlockTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final current = skin ?? ref.watch(blockSkinProvider);
+    final BlockSkin current = skin ?? ref.watch(blockSkinProvider);
     return CustomPaint(
       painter: _TilePainter(style.color, current),
       size: Size.infinite,
