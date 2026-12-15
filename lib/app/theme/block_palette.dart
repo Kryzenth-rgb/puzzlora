@@ -10,11 +10,23 @@ class TileStyle {
   final TilePattern pattern;
 }
 
-/// Palette des pièces de Block Puzzle : teintes douces dérivées de la
-/// palette Puzzlora, chacune avec son motif.
+/// Palette des pièces de Block Puzzle : teintes dérivées de la palette
+/// Puzzlora, chacune avec son motif.
 abstract final class BlockPalette {
   static const Color emptyCell = Color(0xFF202B45);
   static const Color boardBackground = Color(0xFF11182B);
+
+  // Familles à quatre cases : toutes les orientations gardent le même style.
+  static const TileStyle _lStyle =
+      TileStyle(Color(0xFFFF9F43), TilePattern.dots);
+  static const TileStyle _jStyle =
+      TileStyle(Color(0xFF4D7CFF), TilePattern.stripes);
+  static const TileStyle _tStyle =
+      TileStyle(Color(0xFFC77DFF), TilePattern.diamond);
+  static const TileStyle _sStyle =
+      TileStyle(Color(0xFF4ADE80), TilePattern.dots);
+  static const TileStyle _zStyle =
+      TileStyle(Color(0xFFFF4D6D), TilePattern.stripes);
 
   static const Map<String, TileStyle> _styles = {
     'dot': TileStyle(Color(0xFFFFD6A5), TilePattern.plain),
@@ -38,6 +50,22 @@ abstract final class BlockPalette {
     'bigl_tr': TileStyle(Color(0xFFFCD34D), TilePattern.plain),
     'bigl_bl': TileStyle(Color(0xFFA3E635), TilePattern.plain),
     'bigl_br': TileStyle(Color(0xFFD9F99D), TilePattern.plain),
+    'l1': _lStyle,
+    'l2': _lStyle,
+    'l3': _lStyle,
+    'l4': _lStyle,
+    'j1': _jStyle,
+    'j2': _jStyle,
+    'j3': _jStyle,
+    'j4': _jStyle,
+    't1': _tStyle,
+    't2': _tStyle,
+    't3': _tStyle,
+    't4': _tStyle,
+    's1': _sStyle,
+    's2': _sStyle,
+    'z1': _zStyle,
+    'z2': _zStyle,
   };
 
   static TileStyle styleFor(String pieceId) =>
