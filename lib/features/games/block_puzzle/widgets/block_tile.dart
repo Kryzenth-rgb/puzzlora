@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/block_palette.dart';
 
-/// Une case en relief : dégradé, reflet, ombre douce et motif discret.
+/// Une case biseautée : quatre facettes autour d'un centre plat.
 class BlockTile extends StatelessWidget {
   const BlockTile({super.key, required this.style});
 
@@ -24,62 +24,88 @@ class _TilePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final body = Offset.zero & size;
-    final radius = Radius.circular(size.shortestSide * 0.22);
-    final rrect = RRect.fromRectAndRadius(body.deflate(2), radius);
+    final w = size.width;
+    final h = size.height;
+    if (w <= 0 || h <= 0) return;
+
+    final side = size.shortestSide;
+    final bevel = side * 0.17;
+    final bounds = Offset.zero & size;
+    final outer = RRect.fromRectAndRadius(
+      bounds,
+      Radius.circular(side * 0.08),
+    );
 
     final base = style.color;
-    final light = Color.lerp(base, const Color(0xFFFFFFFF), 0.35)!;
-    final dark = Color.lerp(base, const Color(0xFF000000), 0.30)!;
+    final topColor = Color.lerp(base, const Color(0xFFFFFFFF), 0.45)!;
+    final leftColor = Color.lerp(base, const Color(0xFFFFFFFF), 0.22)!;
+    final rightColor = Color.lerp(base, const Color(0xFF000000), 0.20)!;
+    final bottomColor = Color.lerp(base, const Color(0xFF000000), 0.40)!;
 
-    // Ombre douce sous la case.
-    canvas.drawRRect(
-      rrect.shift(Offset(0, size.height * 0.06)),
-      Paint()
-        ..color = const Color(0x66000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-    );
+    canvas.save();
+    canvas.clipRRect(outer);
 
-    // Corps en dégradé.
-    canvas.drawRRect(
-      rrect,
+    // Centre plat, avec un très léger dégradé vertical.
+    canvas.drawRect(
+      bounds,
       Paint()
         ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [light, base, dark],
-        ).createShader(body),
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(base, const Color(0xFFFFFFFF), 0.08)!,
+            Color.lerp(base, const Color(0xFF000000), 0.06)!,
+          ],
+        ).createShader(bounds),
     );
 
-    // Bord sombre fin pour détacher la case.
+    final top = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w - bevel, bevel)
+      ..lineTo(bevel, bevel)
+      ..close();
+    final left = Path()
+      ..moveTo(0, 0)
+      ..lineTo(bevel, bevel)
+      ..lineTo(bevel, h - bevel)
+      ..lineTo(0, h)
+      ..close();
+    final right = Path()
+      ..moveTo(w, 0)
+      ..lineTo(w, h)
+      ..lineTo(w - bevel, h - bevel)
+      ..lineTo(w - bevel, bevel)
+      ..close();
+    final bottom = Path()
+      ..moveTo(0, h)
+      ..lineTo(bevel, h - bevel)
+      ..lineTo(w - bevel, h - bevel)
+      ..lineTo(w, h)
+      ..close();
+
+    canvas.drawPath(top, Paint()..color = topColor);
+    canvas.drawPath(left, Paint()..color = leftColor);
+    canvas.drawPath(right, Paint()..color = rightColor);
+    canvas.drawPath(bottom, Paint()..color = bottomColor);
+
+    canvas.restore();
+
+    // Trait sombre très fin pour détacher la case de ses voisines.
     canvas.drawRRect(
-      rrect,
+      outer.deflate(0.5),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
-        ..color = dark.withValues(alpha: 0.6),
-    );
-
-    // Reflet lumineux en haut.
-    final gloss = RRect.fromRectAndRadius(
-      Rect.fromLTWH(
-        size.width * 0.14,
-        size.height * 0.10,
-        size.width * 0.72,
-        size.height * 0.28,
-      ),
-      Radius.circular(size.shortestSide * 0.12),
-    );
-    canvas.drawRRect(
-      gloss,
-      Paint()..color = const Color(0x55FFFFFF),
+        ..color = Color.lerp(base, const Color(0xFF000000), 0.55)!
+            .withValues(alpha: 0.7),
     );
 
     _paintPattern(canvas, size);
   }
 
   void _paintPattern(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0x40000000);
+    final paint = Paint()..color = const Color(0x33000000);
     final w = size.width;
     final h = size.height;
 
@@ -87,9 +113,9 @@ class _TilePainter extends CustomPainter {
       case TilePattern.plain:
         return;
       case TilePattern.dots:
-        final r = size.shortestSide * 0.05;
-        for (final fx in [0.36, 0.64]) {
-          for (final fy in [0.56, 0.78]) {
+        final r = size.shortestSide * 0.06;
+        for (final fx in [0.38, 0.62]) {
+          for (final fy in [0.38, 0.62]) {
             canvas.drawCircle(Offset(w * fx, h * fy), r, paint);
           }
         }
@@ -97,21 +123,22 @@ class _TilePainter extends CustomPainter {
       case TilePattern.stripes:
         paint
           ..style = PaintingStyle.stroke
-          ..strokeWidth = size.shortestSide * 0.06;
-        for (final t in [0.35, 0.65]) {
+          ..strokeWidth = size.shortestSide * 0.07
+          ..strokeCap = StrokeCap.round;
+        for (final t in [0.40, 0.62]) {
           canvas.drawLine(
-            Offset(w * (t - 0.12), h * 0.9),
-            Offset(w * (t + 0.12), h * 0.5),
+            Offset(w * (t - 0.12), h * 0.68),
+            Offset(w * (t + 0.12), h * 0.32),
             paint,
           );
         }
         return;
       case TilePattern.diamond:
         final path = Path()
-          ..moveTo(w * 0.5, h * 0.52)
-          ..lineTo(w * 0.62, h * 0.66)
-          ..lineTo(w * 0.5, h * 0.80)
-          ..lineTo(w * 0.38, h * 0.66)
+          ..moveTo(w * 0.5, h * 0.32)
+          ..lineTo(w * 0.66, h * 0.5)
+          ..lineTo(w * 0.5, h * 0.68)
+          ..lineTo(w * 0.34, h * 0.5)
           ..close();
         canvas.drawPath(path, paint);
         return;
