@@ -7,7 +7,9 @@ import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/block_palette.dart';
 import '../../../core/storage/save_controller.dart';
 import 'block_puzzle_controller.dart';
+import 'clear_effect.dart';
 import 'widgets/block_tile.dart';
+import 'widgets/clear_effect_layer.dart';
 
 const double _boardPadding = 8;
 const double _cellGap = 4;
@@ -31,6 +33,9 @@ class _BlockPuzzleScreenState extends ConsumerState<BlockPuzzleScreen> {
   /// Meilleur score connu à la fin de la partie (null tant qu'elle dure).
   int? _best;
   bool _newRecord = false;
+
+  /// Les animations de disparition sont-elles actives pour l'effet en cours ?
+  bool _animateEffect = true;
 
   RenderBox? _box(GlobalKey key) {
     final object = key.currentContext?.findRenderObject();
@@ -143,8 +148,14 @@ class _BlockPuzzleScreenState extends ConsumerState<BlockPuzzleScreen> {
         _onGameOver(next.score);
       }
     });
+    ref.listen<ClearEffect?>(clearEffectProvider, (previous, next) {
+      if (next != null && next.id != previous?.id) {
+        _animateEffect = ref.read(saveControllerProvider).animationsEnabled;
+      }
+    });
 
     final game = ref.watch(blockPuzzleProvider);
+    final effect = ref.watch(clearEffectProvider);
     final selected = ref.watch(selectedSlotProvider);
     final ids = ref.watch(tilePieceIdsProvider);
     final controller = ref.read(blockPuzzleProvider.notifier);
@@ -272,6 +283,14 @@ class _BlockPuzzleScreenState extends ConsumerState<BlockPuzzleScreen> {
                                       },
                                     ),
                               ],
+                            ),
+                          ),
+                          Positioned.fill(
+                            child: ClearEffectLayer(
+                              effect: effect,
+                              size: size,
+                              gap: _cellGap,
+                              enabled: _animateEffect,
                             ),
                           ),
                           if (game.isOver)
